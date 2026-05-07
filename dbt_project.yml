@@ -1,0 +1,20 @@
+name: 'libreria'
+version: '1.0.0'
+config-version: 2
+
+profile: 'libreria'
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  libreria:
+    bronze:
+      +materialized: source   # bronze son sources, no modelos
+    silver:
+      +materialized: table
+      +schema: SILVER
