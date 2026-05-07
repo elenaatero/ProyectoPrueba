@@ -1,0 +1,66 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: "Capa Bronze — datos raw cargados directamente desde el CSV del dataset de librería."
+    database: "{{ env_var('DBT_DATABASE', 'LIBRERIA_DB') }}"
+    schema: BRONZE
+
+    tables:
+      - name: ventas
+        description: "Transacciones de venta. Una fila por venta."
+        columns:
+          - name: venta_id
+            description: "Identificador único de la venta (V00001…)"
+            tests: [unique, not_null]
+          - name: fecha
+            tests: [not_null]
+          - name: canal
+            tests:
+              - not_null
+              - accepted_values:
+                  values: ['Online', 'Tienda física']
+          - name: tienda_id
+            tests: [not_null]
+          - name: cliente_id
+            tests: [not_null]
+
+      - name: lineas_de_venta
+        description: "Líneas de detalle de cada venta. Una fila por producto × venta."
+        columns:
+          - name: linea_id
+            tests: [unique, not_null]
+          - name: venta_id
+            tests: [not_null]
+          - name: isbn
+            tests: [not_null]
+
+      - name: clientes
+        description: "Clientes registrados más el registro especial SIN_REGISTRO."
+        columns:
+          - name: cliente_id
+            tests: [unique, not_null]
+
+      - name: tiendas
+        description: "Tiendas físicas y canal online."
+        columns:
+          - name: tienda_id
+            tests: [unique, not_null]
+
+      - name: empleados
+        description: "Empleados de las tiendas más el registro virtual ONLINE."
+        columns:
+          - name: empleado_id
+            tests: [unique, not_null]
+
+      - name: municipios
+        description: "Catálogo de municipios con datos geográficos y socioeconómicos."
+        columns:
+          - name: cod_municipio_ine
+            tests: [unique, not_null]
+
+      - name: catalogo_productos
+        description: "Catálogo de productos (libros) con precios y márgenes."
+        columns:
+          - name: isbn
+            tests: [unique, not_null]

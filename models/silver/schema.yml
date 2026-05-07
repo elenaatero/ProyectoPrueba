@@ -1,0 +1,192 @@
+version: 2
+
+models:
+
+  # ─────────────────────────────────────────────────────────────────
+  # VENTAS
+  # ─────────────────────────────────────────────────────────────────
+  - name: silver_ventas
+    description: >
+      Transacciones de venta limpias y tipadas. Una fila por venta.
+      Incluye campos derivados de importe (descuento_total, descuento_pct, ticket_medio)
+      y flags de negocio (es_venta_anonima, tiene_municipio).
+    columns:
+      - name: venta_id
+        description: "Identificador único de la venta."
+        tests: [unique, not_null]
+      - name: fecha
+        tests: [not_null]
+      - name: canal
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Online', 'Tienda física']
+      - name: tienda_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('silver_tiendas')
+              field: tienda_id
+      - name: empleado_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('silver_empleados')
+              field: empleado_id
+      - name: cliente_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('silver_clientes')
+              field: cliente_id
+      - name: importe_bruto
+        tests: [not_null]
+      - name: importe_neto
+        tests: [not_null]
+      - name: es_venta_anonima
+        tests: [not_null]
+
+  # ─────────────────────────────────────────────────────────────────
+  # LÍNEAS DE VENTA
+  # ─────────────────────────────────────────────────────────────────
+  - name: silver_lineas_venta
+    description: >
+      Líneas de detalle de cada venta. Una fila por isbn × transacción.
+      Granularidad más fina del modelo — permite análisis de producto.
+    columns:
+      - name: linea_id
+        description: "Identificador único de la línea."
+        tests: [unique, not_null]
+      - name: venta_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('silver_ventas')
+              field: venta_id
+      - name: isbn
+        tests:
+          - not_null
+          - relationships:
+              to: ref('silver_catalogo')
+              field: isbn
+      - name: unidades
+        tests: [not_null]
+      - name: importe_neto
+        tests: [not_null]
+
+  # ─────────────────────────────────────────────────────────────────
+  # CLIENTES
+  # ─────────────────────────────────────────────────────────────────
+  - name: silver_clientes
+    description: >
+      Clientes registrados más el registro especial SIN_REGISTRO.
+      El flag es_anonimo permite filtrar fácilmente las ventas sin identificar.
+    columns:
+      - name: cliente_id
+        description: "Identificador único del cliente."
+        tests: [unique, not_null]
+      - name: segmento_edad
+        tests:
+          - accepted_values:
+              values: ['18-25', '26-40', '41-60', '60+', '-']
+      - name: canal_preferido
+        tests:
+          - accepted_values:
+              values: ['Online', 'Tienda física', '-']
+      - name: newsletter
+        tests:
+          - accepted_values:
+              values: ['Sí', 'No', '-']
+      - name: es_anonimo
+        tests: [not_null]
+
+  # ─────────────────────────────────────────────────────────────────
+  # TIENDAS
+  # ─────────────────────────────────────────────────────────────────
+  - name: silver_tiendas
+    description: >
+      Tiendas físicas y canal online, enriquecidas con datos del municipio.
+      El join con municipios se hace en este modelo para no repetirlo aguas abajo.
+    columns:
+      - name: tienda_id
+        description: "Identificador único de la tienda."
+        tests: [unique, not_null]
+      - name: canal
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Tienda física', 'Online']
+      - name: m2
+        tests: [not_null]
+
+  # ─────────────────────────────────────────────────────────────────
+  # EMPLEADOS
+  # ─────────────────────────────────────────────────────────────────
+  - name: silver_empleados
+    description: >
+      Empleados con campos derivados de antigüedad, categoría de puesto y coste anual.
+      Incluye el registro virtual ONLINE para mantener la integridad referencial.
+    columns:
+      - name: empleado_id
+        description: "Identificador único del empleado."
+        tests: [unique, not_null]
+      - name: tienda_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('silver_tiendas')
+              field: tienda_id
+      - name: categoria_puesto
+        tests:
+          - accepted_values:
+              values: ['Dirección', 'Mando intermedio', 'Operativo senior', 'Operativo']
+      - name: salario_mensual_bruto
+        tests: [not_null]
+
+  # ─────────────────────────────────────────────────────────────────
+  # MUNICIPIOS
+  # ─────────────────────────────────────────────────────────────────
+  - name: silver_municipios
+    description: >
+      Catálogo de municipios con datos geográficos y socioeconómicos.
+      Incluye rangos derivados de renta y población para facilitar segmentación.
+    columns:
+      - name: cod_municipio_ine
+        description: "Código INE del municipio — clave natural."
+        tests: [unique, not_null]
+      - name: municipio
+        tests: [not_null]
+      - name: rango_renta
+        tests:
+          - accepted_values:
+              values: ['Renta baja', 'Renta media', 'Renta alta']
+      - name: rango_poblacion
+        tests:
+          - accepted_values:
+              values: ['Pequeña', 'Mediana', 'Grande']
+
+  # ─────────────────────────────────────────────────────────────────
+  # CATÁLOGO DE PRODUCTOS
+  # ─────────────────────────────────────────────────────────────────
+  - name: silver_catalogo
+    description: >
+      Catálogo de productos limpio con rangos derivados de precio y margen.
+      Columna activo normalizada a boolean para facilitar filtros.
+    columns:
+      - name: isbn
+        description: "Identificador único del producto."
+        tests: [unique, not_null]
+      - name: titulo
+        tests: [not_null]
+      - name: precio_pvp
+        tests: [not_null]
+      - name: margen_bruto_pct
+        tests: [not_null]
+      - name: rango_precio
+        tests:
+          - accepted_values:
+              values: ['Bajo', 'Medio', 'Alto']
+      - name: rango_margen
+        tests:
+          - accepted_values:
+              values: ['Margen bajo', 'Margen medio', 'Margen alto']
